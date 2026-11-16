@@ -1,0 +1,8 @@
+.idea/
+*.iml
+.gradle/
+build/
+out/
+classes/
+.kotlin/
+.DS_Store

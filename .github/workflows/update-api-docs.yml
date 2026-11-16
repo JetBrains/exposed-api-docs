@@ -1,0 +1,91 @@
+# Manual fallback for updating this repository - the generated Dokka API
+# reference served on GitHub Pages. Primary updates happen in
+# JetBrains/Exposed (.github/workflows/publish-api-docs.yml, triggered when
+# a release is published); this workflow exists to force a rebuild when
+# that pipeline cannot run (e.g. after a failed run or a Pages misfire).
+#
+# Layout: the site root always holds the newest release; older lines are
+# archived under versions/<tag>/ (newest patch of each of the three previous
+# minor lines, pruned automatically). VERSION records the release the root
+# was generated from.
+
+name: Update API docs
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Regenerate even if VERSION already matches the latest release"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-api-docs
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout docs repository
+        uses: actions/checkout@v4
+
+      - name: Resolve latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          # Semver-max, not releases/latest: GitHub's "latest" is the most
+          # recently published release, so a hotfix on an older line (1.6.2
+          # published after 1.7.0) would otherwise replace the site with
+          # older docs. Legacy pre-release tags like 1.0.0-rc-4 are filtered
+          # out before the numeric comparison.
+          LATEST=$(gh api 'repos/JetBrains/Exposed/releases?per_page=100' \
+            --jq '[.[] | select(.prerelease == false) | .tag_name | select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))] | max_by(split(".") | map(tonumber))')
+          CURRENT=$(cat VERSION)
+          echo "latest release: $LATEST; docs generated from: $CURRENT"
+          NEWEST=$(printf '%s\n%s\n' "$CURRENT" "$LATEST" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)
+          if [ "$LATEST" = "$CURRENT" ] && [ "$FORCE" != "true" ]; then
+            echo "API docs are already at $LATEST; nothing to do"
+          elif [ "$NEWEST" != "$LATEST" ] && [ "$FORCE" != "true" ]; then
+            echo "$LATEST is older than the published docs ($CURRENT); nothing to do"
+          else
+            echo "NEEDS_UPDATE=true" >> "$GITHUB_ENV"
+            echo "LATEST=$LATEST" >> "$GITHUB_ENV"
+          fi
+
+      - name: Checkout Exposed at the release tag
+        if: env.NEEDS_UPDATE == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: JetBrains/Exposed
+          ref: ${{ env.LATEST }}
+          path: exposed-src
+          fetch-depth: 1
+
+      - name: Set up JDK
+        if: env.NEEDS_UPDATE == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Regenerate and publish API docs
+        if: env.NEEDS_UPDATE == 'true'
+        run: |
+          set -euo pipefail
+          (
+            cd exposed-src
+            ./gradlew dokkaGenerate --no-daemon --console=plain
+          )
+          git config user.name "exposed-api-docs-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          bash .github/scripts/update.sh exposed-src/docs/api "$LATEST"
+          git push
