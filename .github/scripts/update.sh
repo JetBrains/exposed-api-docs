@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Rewrites the docs root with the tree in <src> (generated from <tag>):
-# archives the current root under versions/<old tag>/ — unless the new tag is
-# a newer patch of the same line, which simply supersedes it — prunes old
-# lines, refreshes versions/index.html, and commits. Pushes are left to the
+# Publishes the tree in <src> (generated from <tag>): a release newer than
+# the current root replaces it - the superseded root is archived under
+# versions/<old tag>/ (or dropped, if the new tag is a newer patch of the
+# same line) - while an older release (a hotfix on a previous line) lands
+# directly under versions/<tag>/ with the root untouched. Prunes old lines,
+# refreshes versions/index.html, and commits. Pushes are left to the
 # caller. Run from the repository root of exposed-api-docs.
 
 set -euo pipefail
@@ -11,31 +13,40 @@ SRC=${1%/}/   # freshly generated docs/api tree; trailing slash = copy its conte
 TAG=$2        # release tag the tree was generated from
 
 OLD=$(cat VERSION)
-OLD_LINE=${OLD%.*}
-TAG_LINE=${TAG%.*}
+NEWEST=$(printf '%s\n%s\n' "$OLD" "$TAG" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)
 
-if [ "$OLD" != "$TAG" ]; then
-  if [ "$OLD_LINE" = "$TAG_LINE" ]; then
-    # A newer patch of the same line supersedes the old one; drop it.
-    find . -mindepth 1 -maxdepth 1 \
-      ! -name versions ! -name .git ! -name .github ! -name .gitignore \
-      ! -name .nojekyll ! -name README.md ! -name VERSION ! -name exposed-src \
-      -exec rm -rf {} +
-  else
-    rm -rf "versions/$OLD"
-    mkdir -p "versions/$OLD"
-    find . -mindepth 1 -maxdepth 1 \
-      ! -name versions ! -name .git ! -name .github ! -name .gitignore \
-      ! -name .nojekyll ! -name README.md ! -name VERSION ! -name exposed-src \
-      -exec mv {} "versions/$OLD/" \;
+if [ "$NEWEST" != "$TAG" ]; then
+  # Older than the root's release - a hotfix on a previous line. The root
+  # keeps serving the newest release; this tag becomes its line's entry.
+  rm -rf "versions/$TAG"
+  mkdir -p "versions/$TAG"
+  rsync -a --delete \
+    --exclude .git --exclude .github --exclude README.md --exclude VERSION \
+    --exclude .nojekyll --exclude .gitignore \
+    "$SRC" "versions/$TAG/"
+else
+  if [ "$OLD" != "$TAG" ]; then
+    if [ "${OLD%.*}" = "${TAG%.*}" ]; then
+      # A newer patch of the same line supersedes the old one; drop it.
+      find . -mindepth 1 -maxdepth 1 \
+        ! -name versions ! -name .git ! -name .github ! -name .gitignore \
+        ! -name .nojekyll ! -name README.md ! -name VERSION ! -name exposed-src \
+        -exec rm -rf {} +
+    else
+      rm -rf "versions/$OLD"
+      mkdir -p "versions/$OLD"
+      find . -mindepth 1 -maxdepth 1 \
+        ! -name versions ! -name .git ! -name .github ! -name .gitignore \
+        ! -name .nojekyll ! -name README.md ! -name VERSION ! -name exposed-src \
+        -exec mv {} "versions/$OLD/" \;
+    fi
   fi
+  rsync -a --delete \
+    --exclude .git --exclude .github --exclude README.md --exclude VERSION \
+    --exclude .nojekyll --exclude .gitignore --exclude versions --exclude exposed-src \
+    "$SRC" ./
+  echo "$TAG" > VERSION
 fi
-
-rsync -a --delete \
-  --exclude .git --exclude .github --exclude README.md --exclude VERSION \
-  --exclude .nojekyll --exclude .gitignore --exclude versions --exclude exposed-src \
-  "$SRC" ./
-echo "$TAG" > VERSION
 
 # Keep the newest release of each minor line, at most six lines (seven
 # versions total incl. the root - the GitHub Pages ~1 GB site cap); the site
@@ -53,7 +64,7 @@ bash .github/scripts/gen-versions-index.sh
 
 git add -A
 if git diff --cached --quiet; then
-  echo "regeneration produced no changes; docs already reflect $TAG"
+  echo "publishing $TAG produced no changes; docs already reflect it"
 else
   git commit -m "chore: Update API docs to $TAG"
 fi

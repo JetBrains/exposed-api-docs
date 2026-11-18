@@ -20,8 +20,9 @@ published at https://jetbrains.github.io/exposed-api-docs/
 Primary: the [Publish API docs](https://github.com/JetBrains/Exposed/blob/main/.github/workflows/publish-api-docs.yml)
 workflow in JetBrains/Exposed, triggered when a GitHub release is published. It
 regenerates the docs at the release tag and pushes here; GitHub Pages (serving
-this branch) republishes on the push. Older releases are skipped, so a hotfix
-on an older line never replaces the docs of a newer version.
+this branch) republishes on the push. A newer release replaces the site root;
+a hotfix on an older line is published under `versions/<tag>/` instead, so the
+root always shows the newest release.
 
 Fallback: run "Update API docs" from the Actions tab of this repository
 (**Force** rebuilds even when `VERSION` already matches the latest release).

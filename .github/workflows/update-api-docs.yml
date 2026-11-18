@@ -5,9 +5,9 @@
 # that pipeline cannot run (e.g. after a failed run or a Pages misfire).
 #
 # Layout: the site root always holds the newest release; older lines are
-# archived under versions/<tag>/ (newest patch of each of the three previous
-# minor lines, pruned automatically). VERSION records the release the root
-# was generated from.
+# archived under versions/<tag>/ (newest patch of each minor line before the
+# current one, up to six lines, pruned automatically). VERSION records the
+# release the root was generated from.
 
 name: Update API docs
 
