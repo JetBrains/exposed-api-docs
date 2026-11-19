@@ -4,8 +4,9 @@
 # versions/<old tag>/ (or dropped, if the new tag is a newer patch of the
 # same line) - while an older release (a hotfix on a previous line) lands
 # directly under versions/<tag>/ with the root untouched. Prunes old lines,
-# refreshes versions/index.html, and commits. Pushes are left to the
-# caller. Run from the repository root of exposed-api-docs.
+# refreshes versions/index.html, injects the version selector into the
+# published tree, and commits. Pushes are left to the caller. Run from the
+# repository root of exposed-api-docs.
 
 set -euo pipefail
 
@@ -24,6 +25,7 @@ if [ "$NEWEST" != "$TAG" ]; then
     --exclude .git --exclude .github --exclude README.md --exclude VERSION \
     --exclude .nojekyll --exclude .gitignore \
     "$SRC" "versions/$TAG/"
+  bash .github/scripts/inject-version-banner.sh "versions/$TAG" "$TAG"
 else
   if [ "$OLD" != "$TAG" ]; then
     if [ "${OLD%.*}" = "${TAG%.*}" ]; then
@@ -31,6 +33,7 @@ else
       find . -mindepth 1 -maxdepth 1 \
         ! -name versions ! -name .git ! -name .github ! -name .gitignore \
         ! -name .nojekyll ! -name README.md ! -name VERSION ! -name exposed-src \
+        ! -name version-banner.js ! -name versions.json \
         -exec rm -rf {} +
     else
       rm -rf "versions/$OLD"
@@ -38,14 +41,20 @@ else
       find . -mindepth 1 -maxdepth 1 \
         ! -name versions ! -name .git ! -name .github ! -name .gitignore \
         ! -name .nojekyll ! -name README.md ! -name VERSION ! -name exposed-src \
+        ! -name version-banner.js ! -name versions.json \
         -exec mv {} "versions/$OLD/" \;
+      # The superseded root never carried a selector (only fresh trees get
+      # one); inject it now that the tree is archived.
+      bash .github/scripts/inject-version-banner.sh "versions/$OLD" "$OLD"
     fi
   fi
   rsync -a --delete \
     --exclude .git --exclude .github --exclude README.md --exclude VERSION \
     --exclude .nojekyll --exclude .gitignore --exclude versions --exclude exposed-src \
+    --exclude version-banner.js --exclude versions.json \
     "$SRC" ./
   echo "$TAG" > VERSION
+  bash .github/scripts/inject-version-banner.sh . "$TAG"
 fi
 
 # Keep the newest release of each minor line, at most six lines (seven

@@ -40,3 +40,16 @@ EOF
 </html>
 EOF
 } > versions/index.html
+
+# Machine-readable counterpart of the page above, consumed by the version
+# selector injected by inject-version-banner.sh.
+BASE=/exposed-api-docs
+{
+  printf '{"current":"%s","versions":[' "$CURRENT"
+  sep=
+  for v in $ARCHIVES; do
+    printf '%s{"tag":"%s","path":"%s/versions/%s/"}' "$sep" "$v" "$BASE" "$v"
+    sep=,
+  done
+  printf ']}\n'
+} > versions.json

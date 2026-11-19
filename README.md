@@ -13,6 +13,12 @@ published at https://jetbrains.github.io/exposed-api-docs/
   minor line before the current one (up to six lines — the published site must
   stay under the GitHub Pages ~1 GB cap), pruned automatically as releases ship.
   Listed at [versions/](versions/index.html).
+- Every generated page carries a floating version selector: a one-line script
+  tag injected by `.github/scripts/inject-version-banner.sh`, loading
+  `version-banner.js` (this repository-root file, protected from tree
+  replacement like this README). It reads `versions.json` — regenerated on
+  every publish — to list archived versions, and marks pages of superseded
+  releases as archived.
 - `VERSION` — release tag the site root was generated from.
 
 ## Updates
