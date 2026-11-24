@@ -30,10 +30,11 @@ else
   if [ "$OLD" != "$TAG" ]; then
     if [ "${OLD%.*}" = "${TAG%.*}" ]; then
       # A newer patch of the same line supersedes the old one; drop it.
+      # docs-new = staging of the freshly generated tree; it is never archived.
       find . -mindepth 1 -maxdepth 1 \
         ! -name versions ! -name .git ! -name .github ! -name .gitignore \
         ! -name .nojekyll ! -name README.md ! -name VERSION ! -name exposed-src \
-        ! -name version-banner.js ! -name versions.json \
+        ! -name docs-new ! -name version-banner.js ! -name versions.json \
         -exec rm -rf {} +
     else
       rm -rf "versions/$OLD"
@@ -41,7 +42,7 @@ else
       find . -mindepth 1 -maxdepth 1 \
         ! -name versions ! -name .git ! -name .github ! -name .gitignore \
         ! -name .nojekyll ! -name README.md ! -name VERSION ! -name exposed-src \
-        ! -name version-banner.js ! -name versions.json \
+        ! -name docs-new ! -name version-banner.js ! -name versions.json \
         -exec mv {} "versions/$OLD/" \;
       # The superseded root never carried a selector (only fresh trees get
       # one); inject it now that the tree is archived.
