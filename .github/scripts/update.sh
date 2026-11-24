@@ -57,12 +57,12 @@ else
   bash .github/scripts/inject-version-banner.sh . "$TAG"
 fi
 
-# Keep the newest release of each minor line, at most six lines (seven
+# Keep the newest release of each minor line, at most four lines (five
 # versions total incl. the root - the GitHub Pages ~1 GB site cap); the site
 # root always holds the newest release overall.
 mkdir -p versions
 ALL=$(ls versions | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true)
-KEEP=$(printf '%s\n' "$ALL" | sort -t. -k1,1nr -k2,2nr -k3,3nr | awk -F. '!seen[$1"."$2]++' | head -6 || true)
+KEEP=$(printf '%s\n' "$ALL" | sort -t. -k1,1nr -k2,2nr -k3,3nr | awk -F. '!seen[$1"."$2]++' | head -4 || true)
 for v in $ALL; do
   if ! printf '%s\n' "$KEEP" | grep -qx "$v"; then
     rm -rf "versions/$v"
