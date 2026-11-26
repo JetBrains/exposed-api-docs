@@ -1,0 +1,3 @@
+# Reviewers for the publishing machinery; the protect-main ruleset
+# requires an approving review for changes to these paths.
+/.github/ @e5l @obabichevjb

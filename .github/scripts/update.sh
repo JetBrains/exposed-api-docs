@@ -33,16 +33,16 @@ else
       # docs-new = staging of the freshly generated tree; it is never archived.
       find . -mindepth 1 -maxdepth 1 \
         ! -name versions ! -name .git ! -name .github ! -name .gitignore \
-        ! -name .nojekyll ! -name README.md ! -name VERSION ! -name exposed-src \
-        ! -name docs-new ! -name version-banner.js ! -name versions.json \
+        ! -name .nojekyll ! -name README.md ! -name INVENTORY.md ! -name VERSION \
+        ! -name exposed-src ! -name docs-new ! -name version-banner.js ! -name versions.json \
         -exec rm -rf {} +
     else
       rm -rf "versions/$OLD"
       mkdir -p "versions/$OLD"
       find . -mindepth 1 -maxdepth 1 \
         ! -name versions ! -name .git ! -name .github ! -name .gitignore \
-        ! -name .nojekyll ! -name README.md ! -name VERSION ! -name exposed-src \
-        ! -name docs-new ! -name version-banner.js ! -name versions.json \
+        ! -name .nojekyll ! -name README.md ! -name INVENTORY.md ! -name VERSION \
+        ! -name exposed-src ! -name docs-new ! -name version-banner.js ! -name versions.json \
         -exec mv {} "versions/$OLD/" \;
       # The superseded root never carried a selector (only fresh trees get
       # one); inject it now that the tree is archived.
@@ -50,8 +50,9 @@ else
     fi
   fi
   rsync -a --delete \
-    --exclude .git --exclude .github --exclude README.md --exclude VERSION \
-    --exclude .nojekyll --exclude .gitignore --exclude versions --exclude exposed-src \
+    --exclude .git --exclude .github --exclude README.md --exclude INVENTORY.md \
+    --exclude VERSION --exclude .nojekyll --exclude .gitignore --exclude versions \
+    --exclude exposed-src --exclude docs-new \
     --exclude version-banner.js --exclude versions.json \
     "$SRC" ./
   echo "$TAG" > VERSION

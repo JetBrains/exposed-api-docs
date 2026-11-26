@@ -1,20 +1,26 @@
 # Manual fallback for updating this repository - the generated Dokka API
 # reference served on GitHub Pages. Primary updates happen in
-# JetBrains/Exposed (.github/workflows/publish-api-docs.yml, triggered when
-# a release is published); this workflow exists to force a rebuild when
-# that pipeline cannot run (e.g. after a failed run or a Pages misfire).
+# JetBrains/Exposed (.github/workflows/publish-api-docs.yml, a daily
+# schedule plus manual dispatch); this workflow exists to force a rebuild
+# when that pipeline cannot run (e.g. after a failed run or a Pages
+# misfire).
 #
-# Layout: the site root always holds the newest release; older lines are
-# archived under versions/<tag>/ (newest patch of each minor line before the
-# current one, up to four lines, pruned automatically). VERSION records the
-# release the root was generated from.
+# Layout: the published content lives on the `site` branch; its root holds
+# the newest release, older lines are archived under versions/<tag>/
+# (newest patch of each minor line before the current one, up to four
+# lines, pruned automatically). VERSION records the release the root was
+# generated from. The `main` branch holds the scripts and documents and
+# requires a pull request for every change; both publishing pipelines push
+# fast-forward commits to `site`.
 #
 # Two jobs keep the write-capable GITHUB_TOKEN out of the Gradle build:
 #   - build resolves the latest release, checks out its tag, and runs
 #     ./gradlew dokkaGenerate with only contents:read, uploading the
 #     generated tree as a short-lived workflow artifact.
 #   - publish is the only job with contents:write; it downloads the tree,
-#     runs update.sh, and pushes. It never runs Gradle.
+#     runs update.sh, and pushes. It never runs Gradle, and the push is its
+#     own step: no credential sits in the environment of the step that
+#     runs the script.
 
 name: Update API docs
 
@@ -42,9 +48,10 @@ jobs:
       needs-update: ${{ steps.resolve.outputs.needs-update }}
       latest: ${{ steps.resolve.outputs.latest }}
     steps:
-      - name: Checkout docs repository
+      - name: Checkout published branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          ref: site
           persist-credentials: false
 
       - name: Resolve latest release
@@ -81,6 +88,7 @@ jobs:
           ref: ${{ steps.resolve.outputs.latest }}
           path: exposed-src
           fetch-depth: 1
+          persist-credentials: false
 
       - name: Set up JDK
         if: steps.resolve.outputs.needs-update == 'true'
@@ -88,7 +96,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-          cache: gradle
+          # No Gradle cache: SEC-A-387 advises against caches in critical
+          # workflows; the build output becomes the published site.
 
       - name: Generate API docs
         if: steps.resolve.outputs.needs-update == 'true'
@@ -118,9 +127,10 @@ jobs:
     env:
       LATEST: ${{ needs.build.outputs.latest }}
     steps:
-      - name: Checkout docs repository
+      - name: Checkout published branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          ref: site
           persist-credentials: false
 
       - name: Download generated docs
@@ -129,12 +139,18 @@ jobs:
           name: api-docs-tree
           path: docs-new
 
-      - name: Update and push
-        env:
-          PUSH_URL: "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+      - name: Update the site tree
+        # No credential in this step's environment: update.sh never pushes;
+        # the next step does, with the token only in the push URL.
         run: |
           set -euo pipefail
           git config user.name "exposed-api-docs-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           bash .github/scripts/update.sh docs-new "$LATEST"
-          git push "$PUSH_URL" HEAD:main
+
+      - name: Push
+        env:
+          PUSH_URL: "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+        run: |
+          set -euo pipefail
+          git push "$PUSH_URL" HEAD:refs/heads/site
