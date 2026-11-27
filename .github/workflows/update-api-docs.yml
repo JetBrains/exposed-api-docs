@@ -17,10 +17,10 @@
 #   - build resolves the latest release, checks out its tag, and runs
 #     ./gradlew dokkaGenerate with only contents:read, uploading the
 #     generated tree as a short-lived workflow artifact.
-#   - publish is the only job with contents:write; it downloads the tree,
-#     runs update.sh, and pushes. It never runs Gradle, and the push is its
-#     own step: no credential sits in the environment of the step that
-#     runs the script.
+#   - publish is the only job with contents:write; it downloads the tree
+#     outside the checkout, runs update.sh, and pushes. It never runs
+#     Gradle, and the push is its own step: no credential sits in the
+#     environment of the step that runs the script.
 
 name: Update API docs
 
@@ -131,9 +131,12 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: site
+          path: api-docs
           persist-credentials: false
 
       - name: Download generated docs
+        # Beside the checkout, not inside it, so the staging tree can never
+        # be committed to the site branch (the primary's shape).
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: api-docs-tree
@@ -144,13 +147,15 @@ jobs:
         # the next step does, with the token only in the push URL.
         run: |
           set -euo pipefail
+          cd api-docs
           git config user.name "exposed-api-docs-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          bash .github/scripts/update.sh docs-new "$LATEST"
+          bash .github/scripts/update.sh ../docs-new "$LATEST"
 
       - name: Push
         env:
           PUSH_URL: "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
         run: |
           set -euo pipefail
+          cd api-docs
           git push "$PUSH_URL" HEAD:refs/heads/site
